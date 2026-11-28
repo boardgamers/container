@@ -2,6 +2,7 @@
     <g
         :class="['placeholder', { showDrop, canClick: ui.selected && canDrop }]"
         @click.stop="clickDestination"
+        @pointerdown="prepareClick"
         @mousedown="prepareClick"
         @touchstart="prepareClick"
     >
