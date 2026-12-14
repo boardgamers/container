@@ -1,0 +1,193 @@
+{
+    "game": "container",
+    "gameVersion": 3,
+    "engineVersion": "2.2.1",
+    "viewerVersion": "2.1.6",
+    "sourceCommit": "f8a9e95b0e32c93de9cf9ca968919b4cb13f0179",
+    "activated": true,
+    "engine": {
+        "previousEngine": {
+            "package": {
+                "name": "container-engine",
+                "version": "2.2.0",
+                "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/engine/d91a59b7ef3ef416/container-engine-2.2.0.tgz"
+            },
+            "entryPoint": "dist/wrapper.js"
+        },
+        "engine": {
+            "package": {
+                "name": "container-engine",
+                "version": "2.2.1",
+                "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/engine/fcfa7d2caa64832e/container-engine-2.2.1.tgz"
+            },
+            "entryPoint": "dist/wrapper.js"
+        },
+        "sha256": "fcfa7d2caa64832e16b5545e869792c0f12c92fa683a340b57a85d88234b4689",
+        "bytes": 79758,
+        "publicBytesVerified": true
+    },
+    "viewer": {
+        "bundle": "split-85b59af9749b76c97538",
+        "previousViewer": {
+            "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/viewer/split-fde0837f0a1b184d7947/container-viewer.umd.min.js",
+            "topLevelVariable": "container",
+            "fullScreen": true,
+            "replayable": false,
+            "dependencies": {
+                "scripts": ["https://cdn.jsdelivr.net/npm/vue@^2/dist/vue.min.js"],
+                "stylesheets": [
+                    "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/viewer/split-fde0837f0a1b184d7947/container-viewer.css"
+                ]
+            },
+            "chat": true,
+            "thumbnail": true,
+            "scriptBytes": 517112
+        },
+        "viewer": {
+            "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/viewer/split-85b59af9749b76c97538/container-viewer.umd.min.js",
+            "topLevelVariable": "container",
+            "fullScreen": true,
+            "replayable": false,
+            "dependencies": {
+                "scripts": ["https://cdn.jsdelivr.net/npm/vue@^2/dist/vue.min.js"],
+                "stylesheets": [
+                    "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/viewer/split-85b59af9749b76c97538/container-viewer.css"
+                ]
+            },
+            "chat": true,
+            "thumbnail": true,
+            "scriptBytes": 519688
+        },
+        "files": [
+            {
+                "name": "container-viewer.css",
+                "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/viewer/split-85b59af9749b76c97538/container-viewer.css",
+                "bytes": 16106,
+                "storedBytes": 4195
+            },
+            {
+                "name": "container-viewer.umd.min.js",
+                "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/viewer/split-85b59af9749b76c97538/container-viewer.umd.min.js",
+                "bytes": 519688,
+                "storedBytes": 153877
+            },
+            {
+                "name": "container-viewer.umd.min.locale-da.js",
+                "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/viewer/split-85b59af9749b76c97538/container-viewer.umd.min.locale-da.js",
+                "bytes": 62352,
+                "storedBytes": 19294
+            },
+            {
+                "name": "container-viewer.umd.min.locale-de.js",
+                "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/viewer/split-85b59af9749b76c97538/container-viewer.umd.min.locale-de.js",
+                "bytes": 65765,
+                "storedBytes": 20340
+            },
+            {
+                "name": "container-viewer.umd.min.locale-el.js",
+                "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/viewer/split-85b59af9749b76c97538/container-viewer.umd.min.locale-el.js",
+                "bytes": 93818,
+                "storedBytes": 23552
+            },
+            {
+                "name": "container-viewer.umd.min.locale-fa.js",
+                "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/viewer/split-85b59af9749b76c97538/container-viewer.umd.min.locale-fa.js",
+                "bytes": 83375,
+                "storedBytes": 21316
+            },
+            {
+                "name": "container-viewer.umd.min.locale-fr.js",
+                "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/viewer/split-85b59af9749b76c97538/container-viewer.umd.min.locale-fr.js",
+                "bytes": 66852,
+                "storedBytes": 19898
+            },
+            {
+                "name": "container-viewer.umd.min.locale-hi.js",
+                "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/viewer/split-85b59af9749b76c97538/container-viewer.umd.min.locale-hi.js",
+                "bytes": 102309,
+                "storedBytes": 22609
+            },
+            {
+                "name": "container-viewer.umd.min.locale-it.js",
+                "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/viewer/split-85b59af9749b76c97538/container-viewer.umd.min.locale-it.js",
+                "bytes": 65980,
+                "storedBytes": 19638
+            },
+            {
+                "name": "container-viewer.umd.min.locale-ko.js",
+                "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/viewer/split-85b59af9749b76c97538/container-viewer.umd.min.locale-ko.js",
+                "bytes": 69198,
+                "storedBytes": 20577
+            },
+            {
+                "name": "container-viewer.umd.min.locale-nl.js",
+                "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/viewer/split-85b59af9749b76c97538/container-viewer.umd.min.locale-nl.js",
+                "bytes": 64037,
+                "storedBytes": 19532
+            },
+            {
+                "name": "container-viewer.umd.min.locale-pl.js",
+                "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/viewer/split-85b59af9749b76c97538/container-viewer.umd.min.locale-pl.js",
+                "bytes": 65086,
+                "storedBytes": 20573
+            },
+            {
+                "name": "container-viewer.umd.min.locale-pt-BR.js",
+                "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/viewer/split-85b59af9749b76c97538/container-viewer.umd.min.locale-pt-BR.js",
+                "bytes": 65016,
+                "storedBytes": 19429
+            },
+            {
+                "name": "container-viewer.umd.min.locale-ro.js",
+                "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/viewer/split-85b59af9749b76c97538/container-viewer.umd.min.locale-ro.js",
+                "bytes": 66689,
+                "storedBytes": 20055
+            },
+            {
+                "name": "container-viewer.umd.min.locale-ru.js",
+                "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/viewer/split-85b59af9749b76c97538/container-viewer.umd.min.locale-ru.js",
+                "bytes": 85966,
+                "storedBytes": 23182
+            },
+            {
+                "name": "container-viewer.umd.min.locale-vi.js",
+                "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/viewer/split-85b59af9749b76c97538/container-viewer.umd.min.locale-vi.js",
+                "bytes": 71138,
+                "storedBytes": 20108
+            },
+            {
+                "name": "container-viewer.umd.min.locale-zh-CN.js",
+                "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/viewer/split-85b59af9749b76c97538/container-viewer.umd.min.locale-zh-CN.js",
+                "bytes": 60002,
+                "storedBytes": 19792
+            },
+            {
+                "name": "container-viewer.umd.min.locale-zh-TW.js",
+                "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/viewer/split-85b59af9749b76c97538/container-viewer.umd.min.locale-zh-TW.js",
+                "bytes": 60709,
+                "storedBytes": 20162
+            }
+        ]
+    },
+    "verification": {
+        "verifiedAt": "2026-12-14T04:20:46.978Z",
+        "publicGameinfo": "https://www.boardgamers.space/api/boardgame/container/info/3",
+        "multiplayerUndo": true,
+        "engineVersion": "2.2.1",
+        "viewerUrl": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/viewer/split-85b59af9749b76c97538/container-viewer.umd.min.js",
+        "changedFields": ["meta", "updatedAt", "viewer", "engine"],
+        "unrelatedSettingsPreserved": true,
+        "checks": {
+            "engineTest": "111 passing",
+            "engineBuild": "passed",
+            "viewerCheck": "passed",
+            "viewerUnit": "91 passing (13 files)",
+            "viewerPackage": "passed",
+            "viewerBrowser": "passed",
+            "publishedViewerBrowser": "Passed protocol/chat/undo and responsive final-score smoke against public viewer assets, with a mocked host at the BGS origin; includes cold load and French/English language switching. No production games created.",
+            "allUploadedBytesHashVerified": true
+        },
+        "releaseBranch": "master",
+        "releaseRemotes": ["origin", "coyogit"]
+    }
+}
