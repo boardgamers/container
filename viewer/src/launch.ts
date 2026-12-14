@@ -6,6 +6,7 @@ import Game from './components/Game.vue';
 import { mountGameChat } from './game-chat';
 import { createBoardThumbnail, installPlayerCards } from './host-presentation';
 import { mountLocalization } from './localization';
+import { listenPlatformUndoMessages, mergePlatformUndo, NO_PLATFORM_UNDO } from './platform-undo';
 import { installActionSounds } from './sounds';
 import type { Preferences } from './types/ui-data';
 
@@ -29,10 +30,12 @@ function launch(selector: string) {
         emitter: EventEmitter;
         preferences: Preferences;
         undoAvailable: boolean;
+        undoExpiresAt: number | null;
     } = {
         state: null,
         emitter: new EventEmitter(),
         undoAvailable: false,
+        undoExpiresAt: null,
         // Observable so preference changes update the UI immediately: Game receives
         // this object as a prop, and Vue 2 does not deep-observe prop values coming
         // from a non-reactive parent — plain-object mutations (the in-game sound/help
@@ -51,13 +54,20 @@ function launch(selector: string) {
 
     const thumbnail = createBoardThumbnail(app.$el);
     const localization = mountLocalization(target.ownerDocument.body);
-    // "Undo my move" (games against bots): offered by BGS, hidden while replaying history.
-    let undoOffered = false;
+    // The protocol callback supplies a boolean; parent messages can also supply a deadline.
+    // Either may arrive first, so keep both in one merged offer.
+    let undoOffer = NO_PLATFORM_UNDO;
     let replaying = false;
     const updateUndo = () => {
-        params.undoAvailable = undoOffered && !replaying;
+        params.undoAvailable = undoOffer.available && !replaying;
+        params.undoExpiresAt = undoOffer.expiresAt;
         app.$forceUpdate();
     };
+    const offerUndo = (available: boolean, expiresAt?: number | null) => {
+        undoOffer = mergePlatformUndo(undoOffer, available, expiresAt);
+        updateUndo();
+    };
+    const removeUndoMessages = listenPlatformUndoMessages(window, offerUndo);
     const viewer = createViewer<GameState, Move[]>({
         async onThumbnail(size) {
             await app.$nextTick();
@@ -75,8 +85,7 @@ function launch(selector: string) {
             app.$forceUpdate();
         },
         onUndoAvailable(available) {
-            undoOffered = available;
-            updateUndo();
+            offerUndo(available);
         },
         async onPreferences(data) {
             if (!(await localization.setLocale(data.locale))) {
@@ -117,6 +126,7 @@ function launch(selector: string) {
     const removeChat = mountGameChat(item, app.$el);
     app.$once('hook:beforeDestroy', () => {
         localization.destroy();
+        removeUndoMessages();
         removeCards();
         thumbnail.destroy();
         removeChat();

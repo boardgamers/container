@@ -8,6 +8,7 @@ import * as engine from './src/engine';
 import { Phase } from './src/gamestate';
 import type { LogMove } from './src/log';
 import { isLoanReversal, Move, MoveName } from './src/move';
+import { canUndoPublicHandoff } from './src/undo';
 import { asserts } from './src/utils';
 
 export async function init(nbPlayers: number, expansions: string[], options: {}, seed?: string): Promise<GameState> {
@@ -82,6 +83,11 @@ export async function move(
  */
 export function toSave(G: GameState): GameState | undefined {
     return G.newTurn === false ? undefined : G;
+}
+
+/** BGS multiplayer async undo: only a replay-exact public handoff is eligible. */
+export function canUndoMove(before: GameState, after: GameState, player: number): boolean {
+    return canUndoPublicHandoff(before, after, player, replay);
 }
 
 export const canMoveOutOfTurn = canReviseBid;

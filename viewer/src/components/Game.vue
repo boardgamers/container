@@ -98,6 +98,8 @@
                         v-if="canUndoMove()"
                         data-thumbnail-omit
                         transform="translate(1105, 36)"
+                        :seconds-left="undoCountdown"
+                        :pending="undoPending"
                         @click="requestUndo()"
                     />
                     <UndoButton
@@ -856,6 +858,7 @@ import InlineLog from './InlineLog.vue';
 import OffshoreBank from './OffshoreBank.vue';
 import { legalBankAction } from '../offshore-actions';
 import { OffshoreMotion } from '../offshore-motion';
+import { isPlatformUndoActive, undoSecondsLeft } from '../platform-undo';
 import { islandValue } from '../island-value';
 import ColorBlindButton from './buttons/ColorBlindButton.vue';
 import { colorBadgeHtml } from '../color-blind';
@@ -922,9 +925,40 @@ export default class Game extends Vue {
     @Prop({ default: false })
     interactionDisabled!: boolean;
 
-    // BGS lets the only human of a game against bots take back their last saved move.
+    // BGS offers solo untimed undo and timed multiplayer undo through the same control.
     @Prop({ default: false })
     undoAvailable!: boolean;
+
+    @Prop({ default: null })
+    undoExpiresAt!: number | null;
+
+    undoPending = false;
+    undoNow = Date.now();
+    private undoTimer: ReturnType<typeof setTimeout> | null = null;
+
+    @Watch('undoAvailable', { immediate: true })
+    onUndoAvailableChanged(available: boolean) {
+        if (!available) this.undoPending = false;
+        this.scheduleUndoTick();
+    }
+
+    @Watch('undoExpiresAt', { immediate: true })
+    onUndoDeadlineChanged() {
+        this.scheduleUndoTick();
+    }
+
+    get undoCountdown(): number | null {
+        return undoSecondsLeft({ available: this.undoAvailable, expiresAt: this.undoExpiresAt }, this.undoNow);
+    }
+
+    scheduleUndoTick() {
+        if (this.undoTimer !== null) clearTimeout(this.undoTimer);
+        this.undoTimer = null;
+        this.undoNow = Date.now();
+        if (!this.undoAvailable || this.undoExpiresAt === null || this.undoExpiresAt <= this.undoNow) return;
+        const left = this.undoExpiresAt - this.undoNow;
+        this.undoTimer = setTimeout(() => this.scheduleUndoTick(), Math.min(left, left % 1000 || 1000) + 10);
+    }
 
     @Prop()
     @ProvideReactive()
@@ -986,6 +1020,7 @@ export default class Game extends Vue {
 
     @Watch('state', { immediate: true })
     onStateChanged(state: GameState) {
+        if (state) this.undoPending = false;
         if (state && state.newTurn !== false) {
             if (this.committedState && state.log.length < this.committedState.log.length) {
                 // Moves were taken back (BGS undo or replay): choices drafted in the later
@@ -1041,6 +1076,7 @@ export default class Game extends Vue {
     private offshoreMotion = new OffshoreMotion();
 
     beforeDestroy() {
+        if (this.undoTimer !== null) clearTimeout(this.undoTimer);
         this.offshoreMotion.destroy();
     }
 
@@ -1556,7 +1592,7 @@ export default class Game extends Vue {
      */
     canUndoMove() {
         return (
-            this.undoAvailable &&
+            isPlatformUndoActive({ available: this.undoAvailable, expiresAt: this.undoExpiresAt }, this.undoNow) &&
             !this.tutorialMove &&
             !this.interactionDisabled &&
             !this.preferences.analysis &&
@@ -1569,7 +1605,14 @@ export default class Game extends Vue {
     }
 
     requestUndo() {
-        if (!this.canUndoMove()) return;
+        // Compare with the real clock as well: a click can land between the last paint and timer expiry.
+        if (
+            this.undoPending ||
+            !this.canUndoMove() ||
+            !isPlatformUndoActive({ available: this.undoAvailable, expiresAt: this.undoExpiresAt })
+        )
+            return;
+        this.undoPending = true;
         this.resetDrafts();
         this.emitter.emit('undo');
     }

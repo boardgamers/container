@@ -4,6 +4,7 @@ import { shallowMount } from '@vue/test-utils';
 import { expect } from 'chai';
 import { move, Move, MoveName, setup } from 'container-engine';
 import { EventEmitter } from 'events';
+import { vi } from 'vitest';
 
 const copy = (value) => JSON.parse(JSON.stringify(value));
 const pass: Move = { name: MoveName.Pass, data: true };
@@ -35,6 +36,54 @@ describe('Undo my move', () => {
         await wrapper.setProps({ undoAvailable: false });
         expect(shown()).to.equal(false);
         expect(wrapper.findComponent(UndoButton).exists()).to.equal(true);
+        wrapper.destroy();
+    });
+
+    it('counts down, expires automatically, and ignores a click after expiry', async () => {
+        vi.useFakeTimers();
+        try {
+            const now = new Date('2026-01-01T00:00:00Z');
+            vi.setSystemTime(now);
+            const { wrapper, vm, undos, shown } = mountGame({
+                undoAvailable: true,
+                undoExpiresAt: now.getTime() + 2100,
+            });
+            expect(shown()).to.equal(true);
+            expect(wrapper.findComponent(UndoMoveButton).props('secondsLeft')).to.equal(3);
+            await vi.advanceTimersByTimeAsync(1200);
+            expect(wrapper.findComponent(UndoMoveButton).props('secondsLeft')).to.equal(1);
+            await vi.advanceTimersByTimeAsync(910);
+            expect(shown()).to.equal(false);
+            vm.requestUndo();
+            expect(undos).to.have.length(0);
+            wrapper.destroy();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('sends one request until a state or explicit withdrawal, not another deadline refresh', async () => {
+        const { wrapper, vm, state, undos, shown } = mountGame({
+            undoAvailable: true,
+            undoExpiresAt: Date.now() + 60_000,
+        });
+        vm.requestUndo();
+        vm.requestUndo();
+        expect(undos).to.have.length(1);
+        await wrapper.setProps({ undoExpiresAt: Date.now() + 90_000 });
+        expect(shown()).to.equal(true);
+        expect(wrapper.findComponent(UndoMoveButton).props('pending')).to.equal(true);
+        vm.requestUndo();
+        expect(undos).to.have.length(1);
+        await wrapper.setProps({ state: copy(state) });
+        expect(wrapper.findComponent(UndoMoveButton).props('pending')).to.equal(false);
+        vm.requestUndo();
+        expect(undos).to.have.length(2);
+        await wrapper.setProps({ undoAvailable: false });
+        await wrapper.setProps({ undoAvailable: true });
+        expect(vm.undoPending).to.equal(false);
+        vm.requestUndo();
+        expect(undos).to.have.length(3);
         wrapper.destroy();
     });
 
