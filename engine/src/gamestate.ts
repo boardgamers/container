@@ -159,6 +159,8 @@ export interface OffshoreBank {
 export interface GameState {
     offshoreBank?: OffshoreBank;
     liveUpdate?: boolean;
+    /** Set when a player drops during setup or round 1; this is not a scored completion. */
+    cancelled?: boolean;
     analysisCash?: number[];
     pendingMessages?: string[];
     players: Player[];

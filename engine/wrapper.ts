@@ -6,7 +6,7 @@ import pointCards from './src/cards';
 import { canReviseBid } from './src/choice-revisions';
 import * as engine from './src/engine';
 import { Phase } from './src/gamestate';
-import type { LogMove } from './src/log';
+import { GameEventName, LogMove } from './src/log';
 import { isLoanReversal, Move, MoveName } from './src/move';
 import { canUndoPublicHandoff } from './src/undo';
 import { asserts } from './src/utils';
@@ -100,6 +100,10 @@ export function factions(G: GameState) {
 export { achievementDefinitions, achievements } from './src/achievements';
 export { ended, scores, stripSecret } from './src/engine';
 
+export function cancelled(G: GameState): boolean {
+    return G.cancelled === true;
+}
+
 /**
  * Play a full turn for `player`. The engine's own `moveAI` plays one atomic move at a
  * time, which can leave the state tentative (`toSave` would refuse to persist it); the
@@ -163,6 +167,7 @@ export function replay(G: GameState, options?: { to?: number }): GameState {
             ...copy,
             log,
             hiddenLog: [],
+            cancelled: false,
             // As saved back then: reached by a regular move (sealed-bid replacements, the only
             // live updates, never reach the visible log), its announcements already made.
             liveUpdate: log.some((entry) => entry.type === 'move') ? false : undefined,
@@ -186,10 +191,28 @@ export function replay(G: GameState, options?: { to?: number }): GameState {
     // and whenever `hiddenLog` is non-empty it holds exactly the moves made after the
     // last visible entry, in order — so replaying the visible log followed by the
     // hidden log reproduces the state faithfully.
-    for (const move of [...oldG.log, ...(oldG.hiddenLog ?? [])].filter((event) => event.type === 'move')) {
-        asserts<LogMove>(move);
-
-        G = engine.move(G, move.move, move.player);
+    const entries = [...oldG.log, ...(oldG.hiddenLog ?? [])];
+    if (entries.some((entry) => entry.type === 'event' && entry.event.name === GameEventName.PlayerDropped)) {
+        for (const entry of entries) {
+            if (entry.type === 'move') {
+                G = engine.move(G, entry.move, entry.player);
+            } else if (entry.type === 'event' && entry.event.name === GameEventName.PlayerDropped) {
+                G.players[entry.event.player].isDropped = true;
+                // Use the reconstructed phase: a drop hidden during bidding must stay
+                // in hiddenLog so the engine's next bid flushes it in the original order.
+                (G.phase === Phase.Bid ? G.hiddenLog : G.log).push(cloneDeep(entry));
+                if (entry.event.round <= 1) {
+                    cancelGame(G);
+                    break;
+                }
+            }
+        }
+        if (!cancelled(G)) endGameWithoutActivePlayers(G);
+    } else {
+        for (const move of entries.filter((entry) => entry.type === 'move')) {
+            asserts<LogMove>(move);
+            G = engine.move(G, move.move, move.player);
+        }
     }
 
     G.liveUpdate = oldG.liveUpdate;
@@ -203,9 +226,49 @@ export function round(G: GameState) {
     return G.round;
 }
 
-export async function dropPlayer(G: GameState, player: number) {
-    G.liveUpdate = false;
+function finishWithoutTurn(G: GameState) {
+    G.currentPlayers = [];
+    G.players.forEach((player) => (player.availableMoves = null));
+    G.newTurn = true;
+}
+
+function cancelGame(G: GameState) {
+    G.cancelled = true;
+    finishWithoutTurn(G);
+}
+
+function endGameWithoutActivePlayers(G: GameState) {
+    if (G.players.some((player) => !player.isDropped)) return;
+    G.phase = Phase.GameEnd;
+    finishWithoutTurn(G);
+}
+
+function recordDrop(G: GameState, player: number) {
+    const name = G.players[player].name ?? `Player ${player + 1}`;
+    const interest = `${name} dropped from the game`;
+    (G.phase === Phase.Bid ? G.hiddenLog : G.log).push({
+        type: 'event',
+        event: { name: GameEventName.PlayerDropped, player, round: G.round, interest },
+    });
     G.players[player].isDropped = true;
+}
+
+export async function dropPlayer(G: GameState, player: number) {
+    // Repeated drops and drops after a terminal transition are strict no-ops.
+    if (engine.ended(G) || G.players[player].isDropped) return G;
+
+    G.liveUpdate = false;
+    recordDrop(G, player);
+    if (G.round <= 1) {
+        // Container starts in round 1. The starting player's first upkeep advances to
+        // round 2, so this deterministic boundary includes setup and all of round 1.
+        cancelGame(G);
+        return G;
+    }
+    if (G.players.every((player) => player.isDropped)) {
+        endGameWithoutActivePlayers(G);
+        return G;
+    }
 
     // Auto-play only the dropped player's own pending decision, if any. Everything
     // else — in particular the other simultaneous bidders' turns during an auction —
@@ -280,6 +343,7 @@ export function logSlice(G: GameState, options?: { player?: number; start?: numb
 }
 
 export function createAnalysis(G: GameState, options: { to: number; sourceEnded: boolean }): GameState {
+    if (cancelled(G)) throw new Error('Analysis is disabled for cancelled games');
     if (options.to < 0 || options.to > G.log.length) throw new Error('Invalid history position');
     const copy = replay({ ...cloneDeep(G), log: G.log.slice(0, options.to), hiddenLog: [] });
     for (const player of copy.players) {
@@ -291,6 +355,7 @@ export function createAnalysis(G: GameState, options: { to: number; sourceEnded:
 }
 
 export function analysisView(G: GameState, options: { player: number; start?: number; end?: number }) {
+    if (cancelled(G)) throw new Error('Analysis is disabled for cancelled games');
     const state = cloneDeep(G);
     return {
         state,
@@ -377,6 +442,7 @@ function observedCash(G: GameState, seed: string): number[] | undefined {
 }
 
 export function createAnalysisScenario(G: GameState, { player, seed }: { player?: number; seed: string }): GameState {
+    if (cancelled(G)) throw new Error('Analysis is disabled for cancelled games');
     if (G.newTurn === false) throw new Error('Analysis requires a committed turn');
     const copy = cloneDeep(engine.stripSecret(G, player));
     const rng = seedrandom(seed);
@@ -416,5 +482,5 @@ export function createAnalysisScenario(G: GameState, { player, seed }: { player?
 }
 
 export function canLaunchAnalysisMode(G: GameState): boolean {
-    return G.newTurn !== false && observedCash(G, 'analysis-eligibility') !== undefined;
+    return !cancelled(G) && G.newTurn !== false && observedCash(G, 'analysis-eligibility') !== undefined;
 }

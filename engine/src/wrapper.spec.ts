@@ -365,6 +365,10 @@ describe('wrapper (tentative turns)', () => {
         const platform = new Platform();
         const A = platform.saved.currentPlayers[0];
         const B = 1 - A;
+        await platform.send(pass, A);
+        await platform.send(pass, B);
+        expect(platform.saved.round).to.equal(2);
+        expect(platform.saved.currentPlayers).to.deep.equal([A]);
         platform.saved = await wrapper.dropPlayer(platform.saved, B);
 
         const before = JSON.parse(JSON.stringify(platform.saved));
@@ -564,8 +568,9 @@ describe('wrapper (tentative turns)', () => {
         }
     });
 
-    it('should always produce committed states from dropPlayer', async () => {
+    it('should always produce committed states from later dropPlayer calls', async () => {
         const G = setup(3, {}, 'wrapper-test-drop');
+        while (G.round === 1) atomicMove(G, pass, G.currentPlayers[0]);
         const dropped = G.currentPlayers[0];
 
         const result = await wrapper.dropPlayer(G, dropped);
@@ -577,6 +582,9 @@ describe('wrapper (tentative turns)', () => {
         // got their upkeep (actions, available moves) and can actually play
         expect(result.players[result.currentPlayers[0]].availableMoves).to.not.be.null;
         expect(result.players[result.currentPlayers[0]].actions).to.equal(2);
+        expect(wrapper.cancelled(result)).to.be.false;
+        expect(wrapper.ended(result)).to.be.false;
+        expect(JSON.parse(JSON.stringify(wrapper.replay(result)))).to.deep.equal(JSON.parse(JSON.stringify(result)));
     });
 
     it('should only auto-play the dropped bidder and keep the other bidders current', async () => {
@@ -597,6 +605,9 @@ describe('wrapper (tentative turns)', () => {
         expect(platform.saved.phase).to.equal(Phase.AcceptDecline);
         expect(platform.saved.currentPlayers).to.deep.equal([A]);
         expect(platform.saved.highestBidders).to.deep.equal([B]);
+        expect(JSON.parse(JSON.stringify(wrapper.replay(platform.saved)))).to.deep.equal(
+            JSON.parse(JSON.stringify(platform.saved))
+        );
     });
 
     it('should not advance the turn when dropping a player who is not up', async () => {
@@ -617,6 +628,118 @@ describe('wrapper (tentative turns)', () => {
         expect(platform.saved.phase).to.equal(Phase.AcceptDecline);
         expect(platform.saved.highestBidders).to.deep.equal([C]);
         expect(platform.saved.currentPlayers).to.deep.equal([A]);
+        expect(JSON.parse(JSON.stringify(wrapper.replay(platform.saved)))).to.deep.equal(
+            JSON.parse(JSON.stringify(platform.saved))
+        );
+    });
+
+    describe('early-drop cancellation', () => {
+        const json = (value: unknown) => JSON.parse(JSON.stringify(value));
+
+        it('cancels immediately on a setup/round-1 drop and is idempotent', async () => {
+            const initial = setup(3, {}, 'early-drop-setup');
+            const dropped = initial.currentPlayers[0];
+            const logBefore = json(initial.log);
+            expect(wrapper.round(initial)).to.equal(1);
+            expect(wrapper.cancelled(initial)).to.be.false;
+            expect(wrapper.ended(initial)).to.be.false;
+
+            const result = await wrapper.dropPlayer(initial, dropped);
+            expect(result.players[dropped].isDropped).to.be.true;
+            expect(result.cancelled).to.be.true;
+            expect(wrapper.cancelled(result)).to.be.true;
+            expect(wrapper.ended(result)).to.be.true;
+            expect(wrapper.currentPlayer(result)).to.deep.equal([]);
+            expect(result.players.every((player) => player.availableMoves === null)).to.be.true;
+            expect(wrapper.toSave(result)).to.equal(result);
+            expect(json(result.log.slice(0, -1))).to.deep.equal(logBefore);
+            expect(result.log).to.have.length(logBefore.length + 1);
+
+            const snapshot = json(result);
+            expect(json(await wrapper.dropPlayer(result, dropped))).to.deep.equal(snapshot);
+            const other = result.players.find((player) => !player.isDropped)!.id;
+            expect(json(await wrapper.dropPlayer(result, other))).to.deep.equal(snapshot);
+        });
+
+        it('preserves cancellation and the dropped seat through JSON replay', async () => {
+            const initial = setup(3, {}, 'early-drop-replay');
+            initial.players.forEach((player) => (player.name = `Player ${player.id}`));
+            const dropped = initial.players.find(
+                (player) => !player.isDropped && player.id !== initial.currentPlayers[0]
+            )!.id;
+            const before = json(initial);
+            const result = await wrapper.dropPlayer(initial, dropped);
+            const replayed = wrapper.replay(json(result));
+
+            expect(json(replayed)).to.deep.equal(json(result));
+            expect(wrapper.cancelled(replayed)).to.be.true;
+            expect(wrapper.ended(replayed)).to.be.true;
+            expect(wrapper.currentPlayer(replayed)).to.deep.equal([]);
+            expect(replayed.players[dropped].isDropped).to.be.true;
+            expect(wrapper.achievements(replayed)).to.deep.equal([]);
+
+            const beforeDrop = wrapper.replay(result, { to: result.log.length - 1 });
+            expect(wrapper.cancelled(beforeDrop)).to.be.false;
+            expect(wrapper.ended(beforeDrop)).to.be.false;
+            expect(beforeDrop.players[dropped].isDropped).to.be.false;
+            expect(beforeDrop.currentPlayers).to.deep.equal(before.currentPlayers);
+            expect(json(beforeDrop)).to.deep.equal(before);
+        });
+
+        it('cancels after legal round-1 moves without advancing the turn', async () => {
+            const platform = new Platform(3, 'early-drop-mid-round');
+            const first = platform.saved.currentPlayers[0];
+            await platform.send(pass, first);
+            expect(platform.saved.round).to.equal(1);
+            const before = json(platform.saved);
+            const dropped = platform.saved.currentPlayers[0];
+
+            const result = await wrapper.dropPlayer(platform.saved, dropped);
+            expect(result.players[dropped].isDropped).to.be.true;
+            expect(result.players[dropped].lastMove).to.deep.equal(before.players[dropped].lastMove);
+            expect(result.log).to.have.length(before.log.length + 1);
+            expect(wrapper.cancelled(result)).to.be.true;
+            expect(wrapper.ended(result)).to.be.true;
+            expect(wrapper.currentPlayer(result)).to.deep.equal([]);
+            expect(json(wrapper.replay(result))).to.deep.equal(json(result));
+        });
+
+        it('keeps later drops continuing and cleanly ends when no active players remain', async () => {
+            let state = setup(3, {}, 'late-drop-all');
+            while (state.round === 1) atomicMove(state, pass, state.currentPlayers[0]);
+            state = await wrapper.dropPlayer(state, state.currentPlayers[0]);
+            expect(wrapper.ended(state)).to.be.false;
+            expect(wrapper.cancelled(state)).to.be.false;
+            expect(wrapper.currentPlayer(state)).to.have.length(1);
+
+            const next = state.currentPlayers[0];
+            state = await wrapper.dropPlayer(state, next);
+            expect(wrapper.ended(state)).to.be.false;
+            expect(wrapper.currentPlayer(state)).to.have.length(1);
+
+            const last = state.currentPlayers[0];
+            state = await wrapper.dropPlayer(state, last);
+            expect(state.players.every((player) => player.isDropped)).to.be.true;
+            expect(wrapper.ended(state)).to.be.true;
+            expect(wrapper.cancelled(state)).to.be.false;
+            expect(wrapper.currentPlayer(state)).to.deep.equal([]);
+            expect(state.phase).to.equal(Phase.GameEnd);
+            expect(json(wrapper.replay(state))).to.deep.equal(json(state));
+        });
+
+        it('disables every analysis entry point on cancelled games', async () => {
+            const state = await wrapper.dropPlayer(setup(3, {}, 'early-drop-analysis'), 0);
+            expect(wrapper.canLaunchAnalysisMode(state)).to.be.false;
+            expect(() => wrapper.createAnalysis(state, { to: 0, sourceEnded: true })).to.throw(
+                'Analysis is disabled for cancelled games'
+            );
+            expect(() => wrapper.createAnalysisScenario(state, { seed: 'analysis' })).to.throw(
+                'Analysis is disabled for cancelled games'
+            );
+            expect(() => wrapper.analysisView(state, { player: 0 })).to.throw(
+                'Analysis is disabled for cancelled games'
+            );
+        });
     });
 });
 

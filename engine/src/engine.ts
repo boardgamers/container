@@ -992,7 +992,7 @@ export function moveAI(G: GameState, playerNumber: number): GameState {
 }
 
 export function ended(G: GameState): boolean {
-    return G.phase == Phase.GameEnd;
+    return G.cancelled === true || G.phase == Phase.GameEnd;
 }
 
 function calculateEndScore(G: GameState) {

@@ -5,6 +5,7 @@ export enum GameEventName {
     GameStart = 'Game Start!',
     GameEnd = 'Game End!',
     Upkeep = 'Upkeep',
+    PlayerDropped = 'Player Dropped',
 }
 
 export declare namespace GameEvents {
@@ -20,9 +21,16 @@ export declare namespace GameEvents {
         name: GameEventName.Upkeep;
         interest: string;
     }
+
+    export interface PlayerDropped {
+        name: GameEventName.PlayerDropped;
+        player: number;
+        round: number;
+        interest: string;
+    }
 }
 
-type GameEvent = GameEvents.GameStart | GameEvents.GameEnd | GameEvents.Upkeep;
+type GameEvent = GameEvents.GameStart | GameEvents.GameEnd | GameEvents.Upkeep | GameEvents.PlayerDropped;
 
 export type LogPhase = {
     type: 'phase';

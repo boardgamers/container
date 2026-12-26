@@ -56,9 +56,9 @@ function compare(a: Player, b: Player): number {
 }
 
 export function achievements(G: GameState): SeatAchievements[] {
-    // Container supports 3–5 seats. There is no solo victory or engine cancellation
-    // flag. Platform cancellation/account eligibility must be checked by BGS;
-    // this state cannot establish general practice or analysis provenance.
+    // Cancelled games are not completions and never establish achievement eligibility.
+    // Container supports 3–5 seats; analysis provenance is checked separately by BGS.
+    if (G.cancelled === true) return [];
     if (!ended(G) || G.newTurn === false || G.players.length < 3 || G.players.length > 5) return [];
     if (G.currentPlayers.length || G.players.some((p) => !Number.isFinite(p.money))) return [];
     const best = G.players.reduce((a, b) => (compare(a, b) >= 0 ? a : b));

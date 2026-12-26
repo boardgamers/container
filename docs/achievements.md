@@ -125,8 +125,8 @@ inputs, and each manifest call returns a fresh object graph.
     are mapped to null and discarded; other human seats can still earn feats.
     See `apps/game-server/app/services/game-achievements.ts` (capture/extraction).
     Admin edit-data and replay routes set `soloEditedAt` even for multiplayer games.
-    Container itself has no cancellation flag or account IDs; the hook additionally
-    filters its `isAI` and `isDropped` flags.
+    Container marks early-drop cancellations in `GameState.cancelled`; the hook returns
+    no achievements for those states and additionally filters its `isAI` and `isDropped` flags.
 -   **No blanket practice exclusion is established.** Capture does not consult
     `soloRanked` or test custom seeds, `platformRewoundAt`, `soloAnalysisAt`, unlisted
     games, or a generic tutorial/practice marker. Solo ranking policy is separate
