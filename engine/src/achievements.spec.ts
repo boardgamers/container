@@ -3,7 +3,7 @@ import { expect } from 'chai';
 import { cloneDeep } from 'lodash';
 import seedrandom from 'seedrandom';
 import * as wrapper from '../wrapper';
-import { move, moveAI, setup } from './engine';
+import { legacyMoveAI, move, setup } from './engine';
 import { containerColors, GameState, Phase } from './gamestate';
 import { MoveName } from './move';
 
@@ -95,7 +95,17 @@ describe('per-game achievements', function () {
     });
 
     it('earns island-fifteen in a legal completed game and replay', () => {
-        const G = complete(5, 'island-fifteen-11');
+        const random = Math.random;
+        Math.random = seedrandom('island-fifteen-11');
+        let G = setup(5, {}, 'island-fifteen-11');
+        try {
+            for (let i = 0; i < 20000 && !wrapper.ended(G); i++) {
+                G = legacyMoveAI(G, G.currentPlayers[0]);
+            }
+        } finally {
+            Math.random = random;
+        }
+        G = JSON.parse(JSON.stringify(G));
         expect(G.players[4].containersOnIsland).to.have.length(15);
         const result = wrapper.achievements(freeze(G));
         expect(result[4].earned).to.include('island-fifteen');
@@ -130,7 +140,7 @@ describe('per-game achievements', function () {
                         seat
                     );
                 } else {
-                    G = moveAI(G, seat);
+                    G = legacyMoveAI(G, seat);
                 }
                 for (const player of G.players) {
                     expect(player.factories.length).to.be.at.most(4);
@@ -228,7 +238,7 @@ describe('per-game achievements', function () {
                         seat
                     );
                 } else {
-                    G = moveAI(G, seat);
+                    G = legacyMoveAI(G, seat);
                 }
             }
         } finally {

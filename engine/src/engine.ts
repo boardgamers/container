@@ -2,6 +2,7 @@ import assert from 'assert';
 import { chunk, groupBy, isEqual, range, zip } from 'lodash';
 import seedrandom from 'seedrandom';
 import { availableMoves } from './available-moves';
+import { BotParams, DEFAULT_PARAMS, playBotMove } from './bot';
 import pointCards from './cards';
 import { canReviseBid } from './choice-revisions';
 import {
@@ -439,9 +440,7 @@ export function move(G: GameState, move: Move, playerNumber: number, fake?: bool
                 player.actions = 0;
                 G.auctioningPlayer = G.currentPlayers[0];
                 G.phase = Phase.Bid;
-                G.currentPlayers = G.players
-                    .filter((p) => p.id !== G.auctioningPlayer && !p.isDropped)
-                    .map((p) => p.id);
+                G.currentPlayers = G.players.filter((p) => p.id !== G.auctioningPlayer).map((p) => p.id);
             } else {
                 player.actions--;
             }
@@ -550,9 +549,8 @@ export function move(G: GameState, move: Move, playerNumber: number, fake?: bool
                         .forEach((p) => {
                             p.showBid = true;
                         });
-                    // Only players still in the game can win the auction, so a dropped
-                    // player's bid must not enter the maximum either.
-                    const eligible = G.players.filter((p) => p.id != G.auctioningPlayer && !p.isDropped);
+                    // Dropped players are replaced by the bot and remain eligible bidders.
+                    const eligible = G.players.filter((p) => p.id != G.auctioningPlayer);
                     const highestBid = Math.max(...eligible.map((p) => p.bid));
                     const highestBidders = eligible.filter((p) => p.bid === highestBid).map((p) => p.id);
                     G.highestBidders = highestBidders;
@@ -563,7 +561,7 @@ export function move(G: GameState, move: Move, playerNumber: number, fake?: bool
                         G.phase = Phase.AcceptDecline;
                     }
                 } else {
-                    const eligible = G.players.filter((p) => p.id != G.auctioningPlayer && !p.isDropped);
+                    const eligible = G.players.filter((p) => p.id != G.auctioningPlayer);
                     const highestBid = Math.max(...eligible.map((p) => p.bid + p.additionalBid));
                     const highestBidders = eligible
                         .filter((p) => p.bid + p.additionalBid === highestBid)
@@ -748,7 +746,15 @@ export function move(G: GameState, move: Move, playerNumber: number, fake?: bool
     return G;
 }
 
-export function moveAI(G: GameState, playerNumber: number): GameState {
+export function moveAI(G: GameState, playerNumber: number, params: BotParams = DEFAULT_PARAMS): GameState {
+    return playBotMove(G, playerNumber, move, params);
+}
+
+/**
+ * Original random baseline AI retained for pre-expansion compatibility checks
+ * (`classic-compatibility.spec.ts`) and self-play arena benchmarking.
+ */
+export function legacyMoveAI(G: GameState, playerNumber: number): GameState {
     const player = G.players[playerNumber];
     if (G.offshoreBank && G.phase === Phase.BankDecision) {
         const name = Object.keys(player.availableMoves!)[0] as MoveName;
@@ -1073,8 +1079,6 @@ function playerBefore(player: Player, G: GameState) {
 
 export function nextPlayer(G: GameState) {
     G.currentPlayers = [(G.currentPlayers[0] + 1) % G.players.length];
-
-    if (G.players[G.currentPlayers[0]].isDropped && G.players.some((p) => !p.isDropped)) nextPlayer(G);
 }
 
 function doUpkeep(G: GameState) {

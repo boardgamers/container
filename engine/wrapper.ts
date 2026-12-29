@@ -2,12 +2,13 @@ import { cloneDeep, isEqual } from 'lodash';
 import seedrandom from 'seedrandom';
 import type { GameState } from './index';
 import { availableMoves } from './src/available-moves';
+import { playBotTurn } from './src/bot';
 import pointCards from './src/cards';
 import { canReviseBid } from './src/choice-revisions';
 import * as engine from './src/engine';
 import { Phase } from './src/gamestate';
 import { GameEventName, LogMove } from './src/log';
-import { isLoanReversal, Move, MoveName } from './src/move';
+import { isLoanReversal, Move } from './src/move';
 import { canUndoPublicHandoff } from './src/undo';
 import { asserts } from './src/utils';
 
@@ -74,7 +75,8 @@ export async function move(
         }
     }
 
-    return before ? move(before, compacted, player) : G;
+    if (before) return move(before, compacted, player);
+    return G.newTurn !== false ? advanceDroppedPlayers(G) : G;
 }
 
 /**
@@ -110,13 +112,10 @@ export function cancelled(G: GameState): boolean {
  * platform's bot driver and `dropPlayer` auto-play both require committed states, so we
  * keep playing until the turn commits.
  */
-export function moveAI(G: GameState, player: number): GameState {
-    for (let i = 0; i < 500 && !engine.ended(G) && G.currentPlayers.includes(player); i++) {
-        G = engine.moveAI(G, player);
-
-        if (G.newTurn !== false) {
-            return G;
-        }
+function playCommittedBotTurn(G: GameState, player: number): GameState {
+    G = playBotTurn(G, player, engine.move);
+    if (G.newTurn !== false || engine.ended(G)) {
+        return G;
     }
 
     // Safety net — should be unreachable (Pass is always available in the move phase
@@ -130,6 +129,32 @@ export function moveAI(G: GameState, player: number): GameState {
     G.newTurn = true;
 
     return G;
+}
+
+/**
+ * Auto-play any dropped players that are currently up to act via the bot.
+ * Because BGS never schedules `moveAI` for dropped human seats, dropped-player
+ * replacement runs inside the engine after committed turns, bot turns, and drops.
+ * In simultaneous `Phase.Bid`, only dropped bidders are resolved; active human
+ * bidders remain untouched in `G.currentPlayers`.
+ */
+function advanceDroppedPlayers(G: GameState): GameState {
+    if (engine.ended(G) || !G.players.some((pl) => !pl.isDropped)) return G;
+
+    for (let guard = 0; guard < 500 && !engine.ended(G); guard++) {
+        const droppedSeat = G.currentPlayers.find((seat) => G.players[seat].isDropped);
+        if (droppedSeat === undefined) break;
+        G = playCommittedBotTurn(G, droppedSeat);
+    }
+
+    return G;
+}
+
+export function moveAI(G: GameState, player: number): GameState {
+    if (!engine.ended(G) && G.currentPlayers.includes(player)) {
+        G = playCommittedBotTurn(G, player);
+    }
+    return advanceDroppedPlayers(G);
 }
 
 export function rankings(G: GameState) {
@@ -270,38 +295,13 @@ export async function dropPlayer(G: GameState, player: number) {
         return G;
     }
 
-    // Auto-play only the dropped player's own pending decision, if any. Everything
-    // else — in particular the other simultaneous bidders' turns during an auction —
-    // stays untouched: from here on the engine itself skips dropped players
-    // (`nextPlayer` recursion, the `!isDropped` filters in the auction logic).
-    if (G.currentPlayers.includes(player)) {
-        switch (G.phase) {
-            case Phase.BankDecision:
-                while (G.phase === Phase.BankDecision && G.currentPlayers.includes(player))
-                    G = engine.moveAI(G, player);
-                break;
-            case Phase.Bid:
-                // A dropped bidder bids nothing (also covers the additional-bid round)
-                G = engine.move(G, { name: MoveName.Bid, data: true, extraData: { price: 0 } }, player);
-                break;
-
-            case Phase.AcceptDecline:
-                // A dropped auctioneer accepts the highest bid (Accept is always
-                // available; Decline requires enough money to pay the bid)
-                G = engine.move(G, { name: MoveName.Accept, data: G.highestBidders[0] }, player);
-                break;
-
-            default:
-                // Move phase: the dropped player simply passes, which advances the
-                // turn through the regular path (upkeep, next player's actions, ...)
-                G = engine.move(G, { name: MoveName.Pass, data: true }, player);
-                break;
-        }
-    }
+    // Replace the dropped player with the bot: resolve any pending turn/bid/decision
+    // for dropped seats currently up, leaving active human seats untouched (including
+    // simultaneous human bidders during `Phase.Bid`).
+    G = advanceDroppedPlayers(G);
 
     // Dropping a player always yields a committed state: tentative states are never
-    // persisted, so `G` was committed to begin with, and the auto-played moves above
-    // (Bid / Accept / Pass) are all turn-boundary moves.
+    // persisted, so `G` was committed to begin with, and every bot turn commits.
     G.newTurn = true;
 
     return G;

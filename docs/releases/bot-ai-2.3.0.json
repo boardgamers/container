@@ -1,0 +1,32 @@
+{
+    "game": "container",
+    "gameVersion": 3,
+    "engineVersion": "2.3.0",
+    "engine": {
+        "previousEngine": {
+            "package": {
+                "name": "container-engine",
+                "version": "2.2.2",
+                "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/engine/81c9f14d69a23652/container-engine-2.2.2.tgz"
+            },
+            "entryPoint": "dist/wrapper.js"
+        },
+        "engine": {
+            "package": {
+                "name": "container-engine",
+                "version": "2.3.0",
+                "url": "https://s3.fr-par.scw.cloud/bgs-assets/games/container/3/engine/5c94bc7f345804b3/container-engine-2.3.0.tgz"
+            },
+            "entryPoint": "dist/wrapper.js"
+        },
+        "sha256": "5c94bc7f345804b347a4267b21325b43604013bab94e5c994ead378b0c6c113e",
+        "bytes": 148011,
+        "publicBytesVerified": true
+    },
+    "meta": {
+        "bots": true,
+        "botsPublic": true,
+        "replay": true,
+        "multiplayerUndo": true
+    }
+}

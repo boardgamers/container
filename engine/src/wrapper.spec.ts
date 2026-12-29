@@ -599,8 +599,9 @@ describe('wrapper (tentative turns)', () => {
         expect(platform.saved.currentPlayers).to.deep.equal([B]);
         expect(platform.saved.players[B].availableMoves).to.not.be.null;
 
-        // B's bid then resolves the auction normally, with the dropped bidder excluded
-        const bid = await platform.send([{ name: MoveName.Bid, data: true, extraData: { price: 3 } }], B);
+        // B's bid then resolves the auction normally alongside the dropped bot's bid
+        const cBid = platform.saved.players[C].bid;
+        const bid = await platform.send([{ name: MoveName.Bid, data: true, extraData: { price: cBid + 2 } }], B);
         expect(bid.saved).to.be.true;
         expect(platform.saved.phase).to.equal(Phase.AcceptDecline);
         expect(platform.saved.currentPlayers).to.deep.equal([A]);
@@ -623,11 +624,39 @@ describe('wrapper (tentative turns)', () => {
         expect(platform.saved.currentPlayers).to.deep.equal([C]);
         expect(platform.saved.players[C].availableMoves).to.not.be.null;
 
-        // C's lower bid wins because dropped players are excluded from the auction
+        // Dropped players are replaced by the bot and remain eligible bidders, so B's higher bid wins
         await platform.send([{ name: MoveName.Bid, data: true, extraData: { price: 2 } }], C);
         expect(platform.saved.phase).to.equal(Phase.AcceptDecline);
-        expect(platform.saved.highestBidders).to.deep.equal([C]);
+        expect(platform.saved.highestBidders).to.deep.equal([B]);
         expect(platform.saved.currentPlayers).to.deep.equal([A]);
+        expect(JSON.parse(JSON.stringify(wrapper.replay(platform.saved)))).to.deep.equal(
+            JSON.parse(JSON.stringify(platform.saved))
+        );
+    });
+
+    it('should automatically play bot turns for dropped players on subsequent turns and replay cleanly', async () => {
+        const platform = new Platform(3, 'wrapper-test-drop-bot-takeover');
+        while (platform.saved.round === 1) {
+            await platform.send([pass], platform.saved.currentPlayers[0]);
+        }
+
+        const first = platform.saved.currentPlayers[0];
+        const dropped = (first + 1) % 3;
+        const third = (first + 2) % 3;
+
+        // Drop the player who is up NEXT (not currently acting)
+        platform.saved = await wrapper.dropPlayer(platform.saved, dropped);
+        expect(platform.saved.currentPlayers).to.deep.equal([first]);
+
+        // When `first` finishes their turn, `dropped` should be played automatically by the bot
+        // (taking real moves, not just skipped) and control should land on `third`
+        const logBefore = platform.saved.log.length;
+        await platform.send([pass], first);
+        expect(platform.saved.currentPlayers).to.deep.equal([third]);
+        const droppedMoves = platform.saved.log
+            .slice(logBefore)
+            .filter((entry) => entry.type === 'move' && entry.player === dropped);
+        expect(droppedMoves.length).to.be.greaterThan(0);
         expect(JSON.parse(JSON.stringify(wrapper.replay(platform.saved)))).to.deep.equal(
             JSON.parse(JSON.stringify(platform.saved))
         );

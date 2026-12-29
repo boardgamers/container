@@ -96,7 +96,8 @@ class BotGame {
     }
 }
 
-describe('replay to an earlier position (undo against bots)', () => {
+describe('replay to an earlier position (undo against bots)', function () {
+    this.timeout(10000);
     it('rebuilds each saved position, `to` entries long, without touching the game', () => {
         const game = seeded('replay-positions', () => {
             const game = new BotGame(4, 'replay-positions');

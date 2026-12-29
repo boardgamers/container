@@ -2,6 +2,17 @@ import { expect } from 'chai';
 import { createHash } from 'crypto';
 import seedrandom from 'seedrandom';
 import * as wrapper from '../wrapper';
+import { ended, legacyMoveAI } from './engine';
+import type { GameState } from './gamestate';
+
+function legacyTurn(state: GameState, player: number): GameState {
+    for (let i = 0; i < 500 && !ended(state) && state.currentPlayers.includes(player); i++) {
+        state = legacyMoveAI(state, player);
+        if (state.newTurn !== false) return state;
+    }
+    state.newTurn = true;
+    return state;
+}
 
 // Captured by running unmodified commit 93194c8 in isolation, before this expansion.
 // Hash the complete serialized state, including logs and deterministic piece IDs.
@@ -38,7 +49,7 @@ describe('classic compatibility with pre-expansion release', () => {
                 expect(digest(state)).to.equal(initialHash);
                 let turns = 0;
                 while (!wrapper.ended(state) && turns++ < 20000) {
-                    state = wrapper.moveAI(state, state.currentPlayers[0]);
+                    state = legacyTurn(state, state.currentPlayers[0]);
                 }
                 expect(wrapper.ended(state)).to.equal(true);
                 expect(turns).to.equal(expectedTurns);

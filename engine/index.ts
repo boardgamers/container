@@ -1,7 +1,8 @@
 export { availableMoves } from './src/available-moves';
 export type { AvailableMoves } from './src/available-moves';
+export * from './src/bot';
 export * from './src/choice-revisions';
-export { currentPlayers, ended, move, moveAI, setup, stripSecret } from './src/engine';
+export { currentPlayers, ended, legacyMoveAI, move, moveAI, setup, stripSecret } from './src/engine';
 export { Phase, ShipPosition } from './src/gamestate';
 export type {
     BankAuction,
